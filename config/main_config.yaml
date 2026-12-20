@@ -1,0 +1,142 @@
+# Global Project Configuration: Daily Spend Database Update
+
+# Work Environments
+environments :
+  local_analyst_pc: 'C:\Users\analyst'
+  internal_server_procure: '\\fileserver\procurement'
+
+# The On-Premise Model Vault
+model_vault:
+  shared_vault_root: "C:/Users/analyst/Documents/GeneralData/ML_DATA/shared_vault"
+  manifest_name: "active_model_manifest.json"
+  models_dir: "models"
+  ml_project_root: "C:/Users/analyst/Documents/PythonScriptLocal/cascading_classification_project"
+
+# File Name Meta
+file_name_meta :
+  master :
+    supplier_master_live : 'supplier_master'
+    project_code_live : 'project_code_master'
+    category_master_live : 'category_master'   # raw drop file: category_master.csv -> silver category_master.parquet
+  database : 
+    spend_core : 'spend_core'
+    gl_spend_model : 'gl_spend_model'
+    epo_spend_model : 'epo_spend_model'
+
+# Cold Storage (vault)
+cold_storage_layers:
+  silver:
+    # Production Local PC workstation for processed data
+    project_root_path: '\\fileserver\procurement\DATA_HUB\DATA_BASE_VAULT'
+    # Store update operation finished
+    master:
+      supplier_master_vault : 'master\supplier_master'
+      project_code_master_vault : 'master\project_code_master'
+      category_master_vault : 'master\category_master'
+    database:
+      # spend_core_vault : 'database\spend_core' # Gold is "Ephemeral" (Reproducible) as Silver GL and Silver EPO models strictly vaulting 
+      gl_spend_model_core_vault : 'database\gl_spend_model'
+      epo_spend_model_vault : 'database\epo_spend_model'
+
+# Data Lake / Update Storage Layers
+update_storage_layers:
+  bronze:
+    # Production Local PC workstation for processed data
+    project_root_path: '\\fileserver\procurement'
+    # Folder url that Business users access & drop raw data for update
+    epo_path: 'DATA_HUB\DATA_BASE\EPO\UPDATE'
+    gl_path: 'DATA_HUB\DATA_BASE\GL\GENERAL_LEDGER\UPDATE'
+    supplier_master_path: 'DATA_HUB\DATA_BASE\MASTER\SUPPLIER\BASIC_SUPPLIER\UPDATE'
+    po_cancellation_path: 'DATA_HUB\DATA_BASE\PO_CANCELLATION\UPDATE'
+    project_code_master_path: 'DATA_HUB\DATA_BASE\MASTER\PROJECT_CODE\ERP_PROJECTS\UPDATE'
+    category_master_path: 'DATA_HUB\DATA_BASE\MASTER\CATEGORY\UPDATE'
+  
+  # Cleaned (Silver Layer)
+  silver:
+    project_root_path: 'C:\Users\analyst\Documents\GeneralData\spend_core_engine_project'
+    engine_operation:
+      live_supplier_master: 
+        folder: 'data\master_operation'
+        file_name: 'supplier_master.parquet'
+      live_project_code_master: 
+        folder: 'data\master_operation'
+        file_name: 'project_code_master.parquet'
+      # Merged Orion (HC) + Vega (AC) category taxonomy. Replace-on-drop, no incremental merge.
+      live_category_master:
+        folder: 'data\master_operation'
+        file_name: 'category_master.parquet'
+      live_gl_spend_model: 
+        folder: 'data\gl_operation'
+        file_name: 'gl_spend_model.parquet'
+      live_epo_spend_model: 
+        folder: 'data\epo_operation'
+        file_name: 'epo_spend_model.parquet'
+      # pr_approver / requestor per PO line (personal data: kept out of Gold and Power BI).
+      # Rewritten from the Silver EPO model on every EPO run. JOIN key: epo_unique_id = Gold "Spend Model ID".
+      live_epo_approval_info:
+        folder: 'data\epo_operation'
+        file_name: 'epo_approval_info.parquet'
+      live_po_cancellation:
+        folder: 'data\po_cancellation_operation'
+        file_name: 'po_cancellation_history.parquet'
+    classification_operation:
+      folder: 'data\classification_operation'
+      file_name: 'spend_classified.xlsx'
+
+
+  # Business Use & Harmonized Querying (Gold Layer)
+  gold:
+    project_root_path: 'C:\Users\analyst\Documents\GeneralData\spend_core_engine_project'
+    engine_operation:
+      live_spend_core_model: 
+        folder: 'data\spend_core_operation'
+        file_name: 'spend_core_model.parquet'
+      live_query_spend_core:
+        folder: 'data\query_operation'
+        file_name: 'spend_core_model.duckdb'
+    # Audit snapshots of the previous Gold build, taken before every rebuild
+    gold_archive:
+      folder: 'data\gold_archive'
+      retention_count: 12   # snapshots kept per model version (oldest deleted first)
+
+# Archive Storage Layers
+archive_storage_layers:
+  bronze:
+    # Folder url for proceed data
+    epo_archive_path: 'DATA_HUB\DATA_BASE\EPO\ARCHIVE'
+    gl_archive_path: 'DATA_HUB\DATA_BASE\GL\GENERAL_LEDGER\ARCHIVE'
+    supplier_master_archive_path: 'DATA_HUB\DATA_BASE\MASTER\SUPPLIER\BASIC_SUPPLIER\ARCHIVE'
+    project_code_master_archive_path: 'DATA_HUB\DATA_BASE\MASTER\PROJECT_CODE\ERP_PROJECTS\ARCHIVE'
+    po_cancellation_archive_path: 'DATA_HUB\DATA_BASE\PO_CANCELLATION\ARCHIVE'
+    category_master_archive_path: 'DATA_HUB\DATA_BASE\MASTER\CATEGORY\ARCHIVE'
+
+# Sandbox Test Files Folder
+sandbox_test_file_layers:
+  prpo: 'C:\Users\analyst\Documents\PythonScriptLocal\spend_core_engine_project\sandbox\mock_data\prpo'
+  po_cancellation: 'C:\Users\analyst\Documents\PythonScriptLocal\spend_core_engine_project\sandbox\mock_data\po_cancellation'
+  gl: 'C:\Users\analyst\Documents\PythonScriptLocal\spend_core_engine_project\sandbox\mock_data\gl'
+  master: 'C:\Users\analyst\Documents\PythonScriptLocal\spend_core_engine_project\sandbox\mock_data\master'
+
+# Output & Reporting Destinations
+distribution_layers:
+  powerbi:
+    spend_core_engine:
+      # ACTIVE: Power BI connects here (local analyst PC, fast refresh)
+      local_root_path: 'C:\Users\analyst\Documents\GeneralData\BI_DATA'
+      active_folder: 'spend_core_engine'
+      backup_folder: 'spend_core_engine_backup'   # sibling, NOT inside active (Power BI Folder connector would read it)
+      backup_retention_count: 12
+      # VAULT: network mirror of the latest export (disaster recovery)
+      vault_root_path: '\\fileserver\procurement'
+      vault_folder: 'DATA_HUB\DATA_BASE\POWER_BI\DATA\SOURCE\spend_core_engine'
+      # Files written: fact_spend.parquet + dim_*.parquet + powerbi_export.manifest.json
+      # (table list lives in distribution_hub/powerbi_export.py)
+    class_region_analysis_local_path: 'C:\Users\analyst\Documents\GeneralData\BI_DATA\class_region_analysis'
+  bulletin:
+    # Export distribution report destination
+    local_export_path: 'C:\Users\analyst\Documents\GeneralData\Reports'
+
+# Master Data References
+master_data:
+  supplier_property: 'C:\Users\analyst\Documents\GeneralData\MASTER_DATA\SupplierPropertyMaster'
+  region_master: 'C:\Users\analyst\Documents\GeneralData\MASTER_DATA\RegionMaster'

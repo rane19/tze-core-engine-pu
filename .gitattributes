@@ -1,0 +1,7 @@
+# Normalise line endings in git, whatever each PC's settings are.
+* text=auto
+# cmd.exe needs CRLF: an LF-only .bat can break GOTO labels.
+*.bat text eol=crlf
+# Binary inputs: never touch their bytes.
+*.xlsx binary
+*.parquet binary

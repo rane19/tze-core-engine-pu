@@ -1,0 +1,45 @@
+# ==========================================
+# SPEND CORE ENGINE: GIT IGNORE
+# ==========================================
+
+# 1. Python, environments and tool caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# 2. IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 3. Data and databases: never in git (real spend, suppliers and people)
+data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.csv
+*.xlsx
+*.xlsm
+*.exe
+
+# 4. Logs and secrets
+logs/
+*.log
+.env
+secrets/
+
+# 5. Personal sandbox (practice scripts, SQL examples)
+sandbox/
+
+# 6. AI assistant working notes (local only)
+claude.md
+CLAUDE.md

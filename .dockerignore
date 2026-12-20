@@ -1,0 +1,23 @@
+# Keep the image small: no local environments, data or Windows-only files.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.git/
+.github/
+.vscode/
+.idea/
+sandbox/
+logs/
+data/
+*.exe
+*.bat
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.log
+*.csv
+*.xlsx
+*.xlsm

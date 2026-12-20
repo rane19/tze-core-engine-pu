@@ -1,0 +1,55 @@
+name: Spend Core CI
+
+# [DE CONCEPT: Automated Gatekeeper (CI Trigger)]
+# Why: Runs quality checks on every push (any branch, so feature branches are tested
+#      BEFORE they are merged) and on every PR to main.
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lint-and-test:
+    # [DE CONCEPT: Clean-Room Ephemeral Environment]
+    # Why: Proves your code works on a fresh Linux runner, not just your local PC.
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # [DE CONCEPT: Dependency Reproducibility]
+      # Why: Verifies requirements.txt installs cleanly from scratch.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff
+
+      # [DE CONCEPT: Static Code Analysis (Linting)]
+      # Why: Catches syntax errors, unused imports, and undefined variables fast.
+      - name: Lint with Ruff
+        run: ruff check src/ test/ tools/ distribution_hub/
+
+      # [DE CONCEPT: Automated Regression Testing]
+      # Why: Runs all test_*.py files inside test/ using pytest.ini rules.
+      - name: Run pytest suite
+        run: pytest -v
+
+  docker-image:
+    # Proves the Dockerfile still builds and the suite passes inside the container.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t spend-core-test .
+
+      - name: Run pytest inside the container
+        run: docker run --rm spend-core-test

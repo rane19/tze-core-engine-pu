@@ -1,0 +1,496 @@
+# Schema Configuration: Daily Spend Database Update
+# Supplier Master
+supplier_master_schema:
+  file_pattern: "supplier_extract*.csv"
+  column_mapping:
+    "仕入先ｺｰﾄﾞ": "supplier_code"
+    "仕入先正式名称": "supplier"
+    "仕入先ｻｲﾄｺｰﾄﾞ": "supplier_site_code"
+    "仕入先ｻｲﾄ略称（英語名称": "supplier_site_code_name"
+    "ｻｲﾄﾀｲﾌﾟ": "site_type"
+    "国": "country"
+    "支払条件": "payment_term"
+    "法人": "org_name"
+    "仕入先ﾀｲﾌﾟ": "supplier_type"
+    "仕入先英語名称": "supplier_eng"
+# ==================================================================
+# PROJECT CODE MASTER CONFIGURATION
+# ==================================================================
+project_code_master_schema:
+  file_pattern: "PJ_PURCHASE_*.csv"
+  column_mapping:
+    "営業単位": "org_name"
+    "購買発注": "po_number"
+    "ﾌﾟﾛｼﾞｪｸﾄ名称": "project_code_desc"
+    "ﾌﾟﾛｼﾞｪｸﾄ番号": "project_code"
+    "ﾌﾟﾛｼﾞｪｸﾄﾀｲﾌﾟ名称": "project_type_name"
+    "発注日": "po_date"
+  
+  # C-Style Column Type Declarations
+  strict_type_declarations:
+    project_code: "object"
+    project_code_desc: "object"
+
+  # Map incoming raw CSV column index/names dynamically
+  # R Equivalent: colnames(PROJECT_CODE_DESC_UPDATE)[c(3,4)] <- c("Project Code Desc","Project Code")
+  column_name_mapping:
+    index_3_desc_fallback: "project_code_desc"
+    index_4_code_fallback: "project_code"
+
+# GL / Column Name
+# config/schemas.yaml
+gl_dataset_schema:
+  file_pattern: "GL_*.csv"
+  # original system column name
+  date_column_name: "Gl転記日"
+  # data type
+  # data type
+  strict_type_declarations:
+    ap_number: "string"
+    org_code: "string"
+    source_name: "string"
+    category: "string"
+    gl_posting_date: "datetime64[ns]"  # <-- Direct Pandas datetime type
+    ap_date: "datetime64[ns]"          # <-- Direct Pandas datetime type
+    supplier: "string"
+    supplier_site_code: "string"
+    supplier_site_code_name: "string"
+    ap_amount: "float64"                  # <-- Direct Parquet-safe float
+    description: "string"
+    item_code: "string"
+    item_name: "string"
+    account_code: "string"
+    account_name: "string"
+    cost_center: "string"
+    cost_center_name: "string"
+    business_line: "string"
+    project_code: "string"
+    location: "string"
+    control_account_code: "string"
+    coacoa: "string"
+    quantity: "string"
+    partner: "string"
+    product_line: "string"
+    journal_name: "string"
+    batch_name: "string"
+  # Raw Japanese Header : Clean English Database Column
+  gl_column_name_mapping:
+    "AP番号": "ap_number"
+    "会社": "org_code"
+    "ｿｰｽ名": "source_name"
+    "ｶﾃｺﾞﾘ": "category"
+    "Gl転記日": "gl_posting_date"
+    "AP日付": "ap_date"
+    "仕入先名": "supplier"
+    "仕入先ｻｲﾄｺｰﾄﾞ": "supplier_site_code"
+    "仕入先ｻｲﾄ名称": "supplier_site_code_name"
+    "金額": "ap_amount"
+    "摘要": "description"
+    "品目ｺｰﾄﾞ": "item_code"
+    "品目名称": "item_name"
+    "勘定ｺｰﾄﾞ": "account_code"
+    "勘定名称": "account_name"
+    "ｺｽﾄｾﾝﾀ": "cost_center"
+    "ｺｽﾄｾﾝﾀ名称": "cost_center_desc"
+    "BL": "business_line"
+    "ﾌﾟﾛｼﾞｪｸﾄ": "project_code"
+    "ﾛｹｰｼｮﾝ": "location"
+    "統制勘定ｺｰﾄﾞ": "control_account_code"
+    "Coacoa": "coacoa"
+    "数量": "quantity"
+    "ﾊﾟｰﾄﾅｰ": "partner"
+    "ﾌﾟﾛﾀﾞｸﾄﾗｲﾝ": "product_line"
+    "仕訳名": "journal_name"
+    "ﾊﾞｯﾁ名": "batch_name"
+
+  # scrubbing array
+  text_scrubbing_rules:
+    - target_column: "description"
+      find: "\\n"
+      replace_srab: " "
+    - target_column: "cost_center_name"
+      find: "\\u200b"
+      replace_srab: ""
+  #  Transaction Type
+  transaction_type:
+    default: "FB"
+    # - transaction_type_key : "^BP" --editing ..
+
+gl_supplier_info_enrichment_rules:
+  # Internal/External classification prefixes
+  int_ext_supplier_prefixes:
+    single_rule:
+      "SH": "EXT"
+      "SZ": "INT"
+      "KW": "EXT"     # actually KW_ also EXT
+      "SB": "INT"
+      "SA": "INT_GROUP"
+    multi_rule:
+      - output_values: "EXT_FB"
+        supplier_code_prefix: "SC"
+        supplier_name_key_word: "その他|従業員"
+    # Acquisition rules (e.g., post-acquisition rules)
+    exceptional_rule:
+      - output_values: ["INT","SA_00099"]
+        supplier_name_key_word: "Acquired Subsidiary Inc."
+        exclude_years: ["2015", "2016", "2017"]
+  # Hardcoded Ext/Int Corrections
+  hardcoded_supplier_code_correction_rule:
+    - target_supplier_code: "SH_00777"
+      correct_supplier_code: "SB_00777"
+    # You can add a second one later just like this:
+    # - target_supplier_code: "SH_99999"
+    #   correct_supplier_code: "SB_99999"
+  # Deletion Supplier Corrections if it is NA supplier code after lookup
+  deletion_supplier_rules :
+    - output_value: ["SB_00066","ENA-Y100"]
+      supplier_name_regex_key_word: "使用不可.*サンプル商事株式会社.*旧：株式会社"
+
+
+  # Abstracted operational fallback matrix (Step 6)
+  operational_fallback_rules:
+    claims_routing:
+      - supplier_target_value: "FB_EMPLOYEE"
+        supplier_code_target_value: "SH_FB_EMPLOYEE"
+        concat_prefix: "FB_EMPLOYEE_"  # <-- NEW: Telling the engine to append the employee's name
+        ap_number_regex: "^J(?!PN)|^K"
+        site_code_match: "HOME"
+
+      - supplier_target_value: "FB_EMPLOYEE"
+        supplier_code_target_value: "SH_ER_EMPLOYEE" # ER = Employee Reimbursement
+        concat_prefix: "E-EXPENSE_EMPLOYEE_"  # <-- NEW (Matches your R script assignment)
+        ap_number_regex: "^JPN"
+        site_code_match: "DEFAULT_SITE"
+      
+      - supplier_target_value: "BPLUS_EMPLOYEE"
+        supplier_code_target_value: "SH_ER_EMPLOYEE"
+        concat_prefix: "BPLUS_EMPLOYEE_"  # <-- NEW
+        ap_number_regex: "^BP"
+        site_code_match: null
+        
+      - supplier_target_value: "E-EXPENSE_EMPLOYEE"
+        supplier_code_target_value: "SH_ER_EMPLOYEE"
+        concat_prefix: "E-EXPENSE_EMPLOYEE_"  # <-- NEW (Matches your R script assignment)
+        ap_number_regex: "^JPN"
+        site_code_match: null
+
+    site_code_overrides:
+      - match_site_code: "HOME"
+        assignments:
+          "INT/EXT": "EXT"
+          "payment_term": "EMPLOYEE_PAYMENT"
+    
+      
+  # NEW: Standardize Supplier Search names for high-quality spend aggregation
+  supplier_search_standardization:
+    # Rule A Type: Overwrites the search column with another column's value if a prefix matches
+    dynamic_copy_rules:
+      - match_column: "supplier"
+        starts_with: "FB-"
+        copy_from_column: "supplier_site_code_name"
+        
+    # Rule B Type: Overwrites the search column with a fixed string if a keyword is found
+    static_override_rules:
+      - match_column: "supplier_site_code_name"
+        contains_keyword: "ｻﾝﾌﾟﾙｻｰﾋﾞｽ"
+        set_value: "ｻﾝﾌﾟﾙｻｰﾋﾞｽ株式会社"
+      # You can now add more vendors here in the future effortlessly!
+      # - match_column: "supplier_site_code_name"
+      #   contains_keyword: "ｱﾏｿﾞﾝ"
+      #   set_value: "Amazon Web Services Japan"
+
+gl_basic_proceed_rules:
+  # Transaction Type Routing via PO Number Patterns
+  transaction_type_routing:
+    default_value: "FB"
+    rules:
+      - output_value: "ER"
+        po_regex: "^BP|^JPN"
+      - output_value: "IMPORT"
+        po_regex: "^OS"
+      - output_value: "ADJUST"
+        po_regex: "^AD"
+      # - output_value: "E-EXPENSE"
+      #   po_regex: ""
+
+  # Organization Name Simplification Maps
+  org_name_mapping:
+    "JP00010": "ENA"
+    "JP00020": "ENB"
+
+  # Financial Categorization Matrices
+  financial_proceed_rules:
+    default_value: "OPEX"
+    capex_conditions:
+      project_code_regex: "^JC"
+      account_name_regex: "建仮"
+
+gl_confidential_guard_rules:
+  # 1 - Corporate Welfare Exclusions
+  welfare_exclusions:
+    # Rule 12: Dealer & Welfare Bonuses
+    dealer_bonus:
+      description_regex: "報奨|販売達成.*感謝金|誤入金|感謝金支払"
+      account_regex: "未収|未払"
+    # Static account description text exclusions
+    account_desc_blacklist: ["長期未払金", "役員退職慰労引当金", "退職金"]
+    
+    # Rule 14: Special Group Exclusions (Internal HR Payroll Leakage Control)
+    payroll_leakage:
+      supplier_code_regex: "SB_90001|SB_90002|SB_90003"
+      description_regex: "人件費|賞与|立替|給与"
+      account_regex: "未収入金|未払金"
+    
+    # Invention Reward System Exclusions
+    invention_rewards:
+      account_regex: "未収入金\\(GRP\\)"
+      description_regex: "発明報奨制度|ロイヤリティー"
+    
+    # Home Site Separation
+    home_retirement:
+      description_regex: "退職金"
+      site_code_match: "HOME"
+
+  # 2 - HR Recruiting Confidentiality Filters
+  hr_recruiting_rules:
+    site_code_whitelist: "JA000000"
+    description_regex: "人材紹介"
+    agency_keywords: ["サンプル人材", "テスト・エージェント", "DEMO RECRUIT"]
+    
+    # Operational description masking overrides instead of hardcoding text
+    masking_overrides:
+      - match_account_regex: "派遣社員"
+        set_description: "HR-派遣社員-expenses"
+      - match_account_regex: "外注者人件費\\(ｶｽﾀﾏ-"
+        set_description: "HR-外注者人件費/(ｶｽﾀﾏ-/)-expenses"
+
+# EPO / Column Name
+epo_dataset_schema:
+  file_pattern: "EPO_*.xlsx"
+  
+  # ABSOLUTE SCHEMA TYPE DECLARATIONS
+  strict_type_declarations:
+    org_name: "object"
+    po_number: "object"
+    line_number: "object"
+    po_date: "datetime64[ns]"
+    po_description: "object"
+    po_amount_raw: "float64"
+    receive_amount: "float64"
+    invoice_amount: "float64"
+    final_po_amount: "float64"      # Calculated natively via your JPENA logic
+    supplier_code: "object"
+    supplier: "object"
+    supplier_site_code: "object"
+    # supplier_site_code_name: "object"    # Looked up from Master <-- 260716 : dropped look up
+    account_number: "object"
+    account_number_desc: "object"
+    opex_capex: "object"
+    cost_center: "object"
+    cost_center_desc: "object"
+    receive_date: "datetime64[ns]"
+    invoice_date: "datetime64[ns]"
+    business_line: "object"
+    category: "object"
+    ship_to_location: "object"
+    material_code: "object"
+    unit_price: "float64"
+    receive_quantity: "float64"
+    invoice_quantity: "float64"
+    budget_number: "object"
+    budget_number_desc: "object"
+    payment_terms: "object"
+    pr_number: "object"
+    pr_approval_date: "datetime64[ns]"
+    pr_approver: "object"
+    requestor: "object"
+    purchaser: "object"
+    receipt_number: "object"
+    invoice_number: "object"
+    marketplace_po_number: "object"
+    transaction_type: "object"      # Generated natively (PRPO, GASNET, etc.)
+    int_ext: "object"               # Generated natively (INT/EXT)
+    project_code: "object"          # For Spend Core integration
+
+  # Raw English Header -> Clean Internal Column Mapping
+  column_name_mapping:
+    "Org Name": "org_name"
+    "Po Number": "po_number"
+    "Line": "line_number"
+    "Po Making Date": "po_date"
+    "PO Line Description": "po_description"
+    "Po Amount without\xa0 Tax": "po_amount_raw"
+    "Receive Amount": "receive_amount"
+    "Invoice Amount": "invoice_amount"
+    "Supplier Code": "supplier_code"
+    "Supplier": "supplier"
+    "Supplier Site Code": "supplier_site_code"
+    "Account Number": "account_number"
+    "Account Number Desc": "account_number_desc"
+    "Capex/Opex": "opex_capex"
+    "Cost Center": "cost_center"
+    "Cost Center Description": "cost_center_desc"
+    # "Receive Date": "receive_date"  # scrapped 'Receive Date' -> raw ERP system seal 2 date with ; e.g. '2025-01-01';'2025-02-01' in 1 row
+    "Invoice Date": "invoice_date"
+    "Business Line": "business_line"
+    "Category": "category"
+    "Ship to Location": "ship_to_location"
+    "Material Code": "material_code"
+    "Unit Price without\xa0 Tax": "unit_price"
+    "Receive Quantity": "receive_quantity"
+    "Invoice Quantity": "invoice_quantity"
+    "Budget Number": "budget_number"
+    "Budget Number Desc": "budget_number_desc"
+    "Payment Terms": "payment_terms"
+    "Pr": "pr_number"
+    "Approval Date": "pr_approval_date"
+    "Pr Approver": "pr_approver"
+    "Requestor": "requestor"
+    "Purchaser": "purchaser"
+    "Recipt Number": "receipt_number"
+    "Invoice Number": "invoice_number"
+    "Marketplace PO Number": "marketplace_po_number"
+
+epo_basic_proceed_rules:
+# Messy word prevention
+  xlsx_import_messy_line_prevention:
+    "org_name_error_keyword" : "Org Name" # in 'Org Name' Column
+    "po_making_date_error_keyword": "[a-zA-Z]|[ぁ-んァ-ヶa-zA-Z\u4e00-\u9faf]|[〇一二三四五六七八九]" # in 'Po Making Date' column
+
+  # Transaction Type Routing via PO Number Patterns
+  transaction_type_routing:
+    default_value: "PRPO"
+    rules:
+      - target_column: "supplier_site_code"
+        output_value: "OPEN_PO"
+        catch_regex: "OP000Z" # supplier site code
+      - target_column: "po_number"
+        output_value: "GASNET"
+        catch_regex: "-" # in Po Number
+
+  # Organization Name Simplification Maps
+  org_name_processing:
+    erp_system_wording: "^OU_JP_"
+
+# ERP Cancellation Screen / Column Name
+po_cancellation_dataset_schema:
+  file_pattern: "po_cancellation_*.csv"
+  column_mapping:
+    "Last Updated Date": "last_updated_at"
+    "Order Date (Header)": "po_date_header"
+    "Order Status (Header)": "po_status_header"
+    "PO Number (Header)": "po_number_header"
+    "Line": "line_number"
+    "Supplier": "supplier"
+  
+# # raw data column
+# raw_data_column_names = [
+#     "AP番号",
+#     "会社",
+#     "ｿｰｽ名",
+#     "ｶﾃｺﾞﾘ",
+#     "Gl転記日",
+#     "AP日付",
+#     "仕入先名",
+#     "仕入先ｻｲﾄｺｰﾄﾞ",
+#     "仕入先ｻｲﾄ名称",
+#     "金額",
+#     "摘要",
+#     "品目ｺｰﾄﾞ",
+#     "品目名称",
+#     "勘定ｺｰﾄﾞ",
+#     "勘定名称",
+#     "ｺｽﾄｾﾝﾀ",
+#     "ｺｽﾄｾﾝﾀ名称",
+#     "BL",
+#     "ﾌﾟﾛｼﾞｪｸﾄ",
+#     "ﾛｹｰｼｮﾝ",
+#     "統制勘定ｺｰﾄﾞ",
+#     "Coacoa",
+#     "数量",
+#     "ﾊﾟｰﾄﾅｰ",
+#     "ﾌﾟﾛﾀﾞｸﾄﾗｲﾝ",
+#     "仕訳名",
+#     "ﾊﾞｯﾁ名",
+# ]
+# # core database column
+# db_column_names = [
+#     "ap_number",
+#     "company",
+#     "source_name",
+#     "category",
+#     "gl_posting_date",
+#     "ap_date",
+#     "supplier_name",
+#     "supplier_site_code",
+#     "supplier_site_name",
+#     "amount",
+#     "description",
+#     "item_code",
+#     "item_name",
+#     "account_code",
+#     "account_name",
+#     "cost_center",
+#     "cost_center_name",
+#     "business_line",
+#     "project",
+#     "location",
+#     "control_account_code",
+#     "coacoa",
+#     "quantity",
+#     "partner",
+#     "product_line",
+#     "journal_name",
+#     "batch_name",
+# ]
+
+# ------------------------------------------------------------------
+# Category master: merged Orion (HC...) + Vega (AC...) taxonomy
+# Source: one merged CSV dropped by operations into MASTER\CATEGORY\UPDATE.
+# Replace-on-drop: the new file fully replaces the live master (old one is backed up).
+# ------------------------------------------------------------------
+category_master_schema:
+  file_pattern: "category_master.csv"   # formal file name in MASTER\CATEGORY\UPDATE (exact match)
+  column_mapping:
+    "ultimate_master_material_code": "category_code"
+    "domain": "domain"
+    "category_family": "category_family"
+    "sub_family": "sub_family"
+    "item_description": "item_description"
+    "source_system": "source_system"
+    "spend_type": "spend_type"
+  key_column: "category_code"
+  code_regex: "^(HC|AC)[0-9A-Z-]+$"   # e.g. HC0101000, AC93009301-01
+  # A code's prefix must agree with its source system
+  source_prefix_map:
+    Orion: "HC"
+    Vega: "AC"
+  allowed_spend_type: ["DIRECT", "INDIRECT"]
+  # Columns allowed to be blank in the source (4 Orion rows have no sub_family)
+  nullable_columns: ["sub_family"]
+
+  # Extra members added only to dim_category (DuckDB / Power BI), never to the silver master,
+  # so every fact "Category Code" value has a matching dimension row (no "(Blank)" in Power BI).
+  member_rows:
+    - category_code: "-"
+      domain: "-"
+      category_family: "-"
+      sub_family: "-"
+      item_description: "No category code"
+      source_system: "NONE"
+      spend_type: "-"
+    - category_code: "gas-sourcing"
+      domain: "GAS SOURCING"
+      category_family: "Gas sourcing (GASNET)"
+      sub_family: "-"
+      item_description: "Gas sourcing transactions (GASNET)"
+      source_system: "GASNET"
+      spend_type: "-"
+  # Label for HC/AC codes found in spend data but missing from the master
+  unmapped_member:
+    domain: "UNMAPPED"
+    category_family: "Code not in category master"
+    sub_family: "-"
+    item_description: "Code not in category master"
+    source_system: "UNMAPPED"
+    spend_type: "-"

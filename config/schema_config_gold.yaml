@@ -1,0 +1,114 @@
+# config/schema_config_gold.yaml
+
+# Bump when the Gold dimension changes (columns added/renamed). Written into every
+# Gold manifest and archive folder so an analyst can tell which model built a file.
+model_version: "0.2.0"
+
+gold_harmonizer_schema:
+  # The strict final columns that will exist in the Gold Spend Core Model
+  final_columns:
+    - "Year"
+    - "Month"
+    - "Year-Month"
+    - "PO/AP Date"
+    - "INT/EXT"
+    - "Transaction Type"
+    - "OPEX/CAPEX"
+    - "Supplier_Search"
+    - "Description"
+    - "PO Amount"
+    - "AP Amount"
+    - "PO/AP Number"
+    - "Line"
+    - "Payment Term"
+    - "Project Code"
+    - "Project Code Desc"
+    - "Cost Center"
+    - "Cost Center Desc"
+    - "Account Code"
+    - "Account Code Desc"
+    - "Supplier"
+    - "Supplier Code"
+    - "Supplier Site Code"
+    - "Org Name"
+    - "Spend Model ID"
+    - "Engine Type"
+    # --- v0.2.0 additions (appended so existing Power BI columns keep their position) ---
+    - "Material Code"       # raw code: EPO material_code / GL item_code. NULL allowed.
+    - "Category Code"       # derived: HC.../AC... code, "gas-sourcing" or "-". Never NULL.
+
+  # Mapping EPO internal columns to Gold Final Names
+  epo_to_gold_mapping:
+    spend_year: "Year"
+    spend_month_n: "Month"
+    spend_year_month: "Year-Month"
+    po_date: "PO/AP Date"
+    int_ext: "INT/EXT"
+    transaction_type: "Transaction Type"
+    opex_capex: "OPEX/CAPEX"
+    supplier_search: "Supplier_Search"
+    po_description: "Description"
+    final_po_amount: "PO Amount"
+    invoice_amount: "AP Amount"
+    po_number: "PO/AP Number"
+    line_number: "Line"
+    payment_terms: "Payment Term"
+    budget_number: "Project Code"
+    budget_number_desc: "Project Code Desc"
+    cost_center: "Cost Center"
+    cost_center_desc: "Cost Center Desc"
+    account_number: "Account Code"
+    account_number_desc: "Account Code Desc"
+    supplier: "Supplier"
+    supplier_code: "Supplier Code"
+    supplier_site_code: "Supplier Site Code"
+    org_name: "Org Name"
+    epo_unique_id: "Spend Model ID"
+    material_code: "Material Code"
+
+  # Mapping GL internal columns to Gold Final Names
+  gl_to_gold_mapping:
+    spend_year: "Year"
+    spend_month_n: "Month"
+    spend_year_month: "Year-Month"
+    gl_posting_date: "PO/AP Date"
+    INT/EXT: "INT/EXT"
+    transaction_type: "Transaction Type"
+    opex_capex: "OPEX/CAPEX"  # (Assuming mapped from financial_proceed_rules)
+    supplier_search: "Supplier_Search"
+    description: "Description"
+    po_amount: "PO Amount"
+    ap_amount: "AP Amount"
+    ap_number: "PO/AP Number"
+    # Line is blank for GL
+    payment_term: "Payment Term"
+    project_code: "Project Code"
+    project_code_desc: "Project Code Desc"
+    cost_center: "Cost Center"
+    cost_center_desc: "Cost Center Desc"
+    account_code: "Account Code"
+    account_name: "Account Code Desc"
+    supplier: "Supplier"
+    supplier_code: "Supplier Code"
+    supplier_site_code: "Supplier Site Code"
+    org_name: "Org Name"
+    gl_unique_id: "Spend Model ID"
+    item_code: "Material Code"      # GL equivalent of EPO material_code (often "Jxxx" -> Category Code "-")
+
+  # Business sort orders. A value missing from these lists STOPS the Gold build,
+  # so add a new transaction type here before it arrives from Silver.
+  sort_orders:
+    "INT/EXT": ["EXT", "EXT_FB", "INT", "INT_GROUP"]
+    "Transaction Type": ["PRPO", "OPEN_PO", "IMPORT", "FB", "ER", "ADJUST", "GASNET"]
+    "OPEX/CAPEX": ["OPEX", "CAPEX"]
+
+# ------------------------------------------------------------------
+# Category Code (successor of legacy R column ORI_MATERIAL_CODE), built from "Material Code":
+#   1. HC.../AC... code                        -> keep the code (wins even on GASNET rows)
+#   2. Transaction Type = GASNET               -> gasnet_value
+#   3. anything else (blank, NULL, GL "Jxxx")  -> default_value
+# ------------------------------------------------------------------
+category_code_rules:
+  code_regex: "^(HC|AC)[0-9A-Z-]+$"
+  gasnet_value: "gas-sourcing"
+  default_value: "-"
